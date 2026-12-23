@@ -1,4 +1,4 @@
-# 🚗 Driver Monitor MVP (Android)
+# Driver Monitor MVP (Android)
 
 ![Android](https://img.shields.io/badge/Android-API%2028%2B-3DDC84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.1-7F52FF?logo=kotlin&logoColor=white)
@@ -7,7 +7,7 @@
 
 > *Monitoreo de conductor 100% en el dispositivo para detectar microsueños y maniobras bruscas en tiempo real, sin depender de la nube ni de Google Play Services.*
 
-## 🌟 Destacados
+## Destacados
 
 - **Detección de microsueños en tiempo real:** analiza el cierre bilateral sostenido de ojos (`≥ 1.5 s`) combinando *blendshapes* (`eyeBlinkLeft`/`eyeBlinkRight`) y *Eye Aspect Ratio* (EAR) con MediaPipe Face Landmarker ejecutado localmente.
 - **Detección de movimientos bruscos:** identifica frenones, volantazos e impactos experimentales usando únicamente los sensores inerciales del teléfono (acelerómetro, giroscopio y gravedad), con autocalibración de orientación para soporte fijo.
@@ -15,21 +15,21 @@
 - **HUD en vivo sobre la cámara:** muestra en tiempo real el estado ocular, barra de progreso hacia el umbral de alerta, valores de `Blink`, `EAR`, tamaño de rostro y salud independiente de `Cámara`, `IMU` y `GNSS`.
 - **Recolección y replay determinista:** exporta sesiones locales en ZIP (CSV/JSON) para re-ejecutar y calibrar umbrales offline con el módulo puro de Kotlin (`:core`).
 
-## ℹ️ Descripción general
+## Descripción general
 
 **Driver Monitor MVP** es una aplicación Android experimental diseñada para evaluar, en condiciones reales y controladas, la detección de somnolencia y maniobras bruscas usando únicamente un teléfono montado en soporte fijo.
 
 El proyecto separa la lógica de detección en un módulo puro de Kotlin (`:core`) independiente de Android, lo que permite correr exactamente los mismos algoritmos en tiempo real dentro de la app (`:app`) y de forma determinista offline sobre sesiones grabadas para ajustar umbrales con evidencia estadística.
 
-> **⚠️ Aviso experimental:** esta aplicación es un prototipo de investigación y validación en piloto. No sustituye la atención del conductor ni constituye un sistema certificado de seguridad vehicular. Las detecciones de movimiento brusco (especialmente impactos) son experimentales y están pensadas para calibración en campo.
+> **Aviso experimental:** esta aplicación es un prototipo de investigación y validación en piloto. No sustituye la atención del conductor ni constituye un sistema certificado de seguridad vehicular. Las detecciones de movimiento brusco (especialmente impactos) son experimentales y están pensadas para calibración en campo.
 
-### 🧩 Cómo funciona
+### Cómo funciona
 
-1. **Visión ocular (`Cámara`):** CameraX captura frames de la cámara frontal con `STRATEGY_KEEP_ONLY_LATEST` y los envía a `face_landmarker.task` (MediaPipe en modo `LIVE_STREAM`). `EyeClosureDetector` valida calidad del rostro, controla huecos temporales (`450 ms`) y aplica histéresis bilateral sobre `Blink` y `EAR` usando reloj monotónico.
-2. **Dinámica vehicular (`IMU`):** `OrientationCalibrator` estima el eje vertical desde la gravedad y proyecta el eje frontal del soporte. `MotionDetector` separa una rama filtrada (frenones y volantazos) de una rama rápida (impactos experimentales), absteniéndose de etiquetar volantazos si el dispositivo no tiene giroscopio.
-3. **Contexto opcional (`GNSS`):** usa `LocationManager` nativo (sin GMS) solo para obtener velocidad como contexto con caducidad; si no hay señal o permiso, el monitoreo continúa en modo degradado.
+1. **Visión ocular (**`Cámara`**):** CameraX captura frames de la cámara frontal con `STRATEGY_KEEP_ONLY_LATEST` y los envía a `face_landmarker.task` (MediaPipe en modo `LIVE_STREAM`). `EyeClosureDetector` valida calidad del rostro, controla huecos temporales (`450 ms`) y aplica histéresis bilateral sobre `Blink` y `EAR` usando reloj monotónico.
+2. **Dinámica vehicular (**`IMU`**):** `OrientationCalibrator` estima el eje vertical desde la gravedad y proyecta el eje frontal del soporte. `MotionDetector` separa una rama filtrada (frenones y volantazos) de una rama rápida (impactos experimentales), absteniéndose de etiquetar volantazos si el dispositivo no tiene giroscopio.
+3. **Contexto opcional (**`GNSS`**):** usa `LocationManager` nativo (sin GMS) solo para obtener velocidad como contexto con caducidad; si no hay señal o permiso, el monitoreo continúa en modo degradado.
 
-## 🚀 Uso
+## Uso
 
 1. Coloca el teléfono en un **soporte fijo en orientación vertical** apuntando al conductor (condiciones diurnas en esta fase).
 2. En la pestaña **Inicio**, ajusta las opciones de la sesión (grabación local, delegado CPU/GPU, frecuencia IMU 50/100 Hz, sonido de depuración) y toca **Iniciar sesión**.
@@ -41,9 +41,10 @@ El proyecto separa la lógica de detección en un módulo puro de Kotlin (`:core
 
 Consulta el protocolo de pruebas de campo en [`docs/protocolo-piloto.md`](./docs/protocolo-piloto.md).
 
-## ⬇️ Instalación y requisitos
+## Instalación y requisitos
 
 ### Requisitos mínimos
+
 - **Android 9.0+ (API 28)** — requerido por MediaPipe Tasks Vision.
 - Cámara frontal y acelerómetro (giroscopio y GPS opcionales).
 - No requiere conexión a internet ni Google Play Services.
@@ -56,11 +57,12 @@ Con el teléfono conectado por USB y depuración ADB activa:
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-## 🛠️ Desarrollo y compilación
+## Desarrollo y compilación
 
 Si quieres compilar el proyecto desde el código fuente o ejecutar las pruebas unitarias:
 
 ### Requisitos de desarrollo
+
 - JDK 21 (el proyecto compila a bytecode JVM 17)
 - Android SDK (API 35) configurado en `local.properties` (`sdk.dir=/ruta/a/tu/Android/Sdk`)
 
@@ -97,7 +99,7 @@ Si quieres compilar el proyecto desde el código fuente o ejecutar las pruebas u
     └── protocolo-piloto.md       # Protocolo de pruebas controladas y en calle
 ```
 
-## 💭 Feedback y contribuciones
+## Feedback y contribuciones
 
 Este proyecto está en fase piloto activa. Si pruebas la app en otro dispositivo Android, encuentras falsos positivos/negativos o tienes sugerencias de calibración:
 
