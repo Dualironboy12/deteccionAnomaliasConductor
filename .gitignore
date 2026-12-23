@@ -1,0 +1,12 @@
+.local/
+.gradle/
+.idea/
+local.properties
+**/build/
+*.iml
+*.jks
+*.keystore
+*.hprof
+.DS_Store
+.cursor/
+.kotlin/
