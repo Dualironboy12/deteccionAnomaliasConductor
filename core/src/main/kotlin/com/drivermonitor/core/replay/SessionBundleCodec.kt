@@ -14,7 +14,7 @@ import com.drivermonitor.core.model.SourceHealthSnapshot
  */
 object SessionBundleCodec {
     const val IMU_CSV_HEADER = "timestamp_ns,ax,ay,az,gx,gy,gz,grav_x,grav_y,grav_z,saturated"
-    const val FACE_CSV_HEADER = "timestamp_ms,face_detected,left_blink,right_blink,left_ear,right_ear,yaw_deg,pitch_deg,face_size,luma_mean,in_driver_zone"
+    const val FACE_CSV_HEADER = "timestamp_ms,face_detected,left_blink,right_blink,left_ear,right_ear,yaw_deg,pitch_deg,face_size,luma_mean,in_driver_zone,jaw_open,mouth_aspect,head_roll"
     const val GNSS_CSV_HEADER = "timestamp_ms,speed_mps,speed_acc_mps,fix_age_ms"
     const val EVENTS_CSV_HEADER = "timestamp_ms,id,type,severity,duration_ms,experimental,details"
     const val HEALTH_CSV_HEADER = "timestamp_ms,source,health,reason"
@@ -63,7 +63,8 @@ object SessionBundleCodec {
             "${f.leftBlinkScore ?: ""},${f.rightBlinkScore ?: ""}," +
             "${f.leftEar ?: ""},${f.rightEar ?: ""}," +
             "${f.headYawDeg ?: ""},${f.headPitchDeg ?: ""}," +
-            "${f.faceSizeRatio ?: ""},${f.lumaMean ?: ""},${f.inDriverZone}"
+            "${f.faceSizeRatio ?: ""},${f.lumaMean ?: ""},${f.inDriverZone}," +
+            "${f.jawOpenScore ?: ""},${f.mouthAspectRatio ?: ""},${f.headRollDeg ?: ""}"
 
     fun decodeFaceRow(line: String): FaceObservation? {
         val p = line.split(",")
@@ -79,7 +80,10 @@ object SessionBundleCodec {
             headPitchDeg = p[7].toFloatOrNull(),
             faceSizeRatio = p[8].toFloatOrNull(),
             lumaMean = p[9].toFloatOrNull(),
-            inDriverZone = p[10].toBooleanStrictOrNull() ?: true
+            inDriverZone = p[10].toBooleanStrictOrNull() ?: true,
+            jawOpenScore = p.getOrNull(11)?.toFloatOrNull(),
+            mouthAspectRatio = p.getOrNull(12)?.toFloatOrNull(),
+            headRollDeg = p.getOrNull(13)?.toFloatOrNull()
         )
     }
 

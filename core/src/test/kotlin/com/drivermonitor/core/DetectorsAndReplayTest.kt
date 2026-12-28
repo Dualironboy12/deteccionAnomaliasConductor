@@ -2,6 +2,8 @@ package com.drivermonitor.core
 
 import com.drivermonitor.core.drowsiness.EyeClosureConfig
 import com.drivermonitor.core.drowsiness.EyeClosureDetector
+import com.drivermonitor.core.drowsiness.HeadNodDetector
+import com.drivermonitor.core.drowsiness.YawnDetector
 import com.drivermonitor.core.model.EventType
 import com.drivermonitor.core.model.FaceObservation
 import com.drivermonitor.core.model.ImuSample
@@ -71,6 +73,137 @@ class DetectorsAndReplayTest {
         }
         assertTrue("Expected DEGRADED health transition on persistent low light", sawDegraded)
     }
+
+    @Test
+    fun eyeClosureStillFiresWhenHeadPoseIsPresent() {
+        val detector = EyeClosureDetector(EyeClosureConfig(closureThresholdMs = 1_500L))
+        var triggered = false
+        for (t in 0L..1_600L step 100L) {
+            val out = detector.onObservation(
+                FaceObservation(
+                    timestampMs = t,
+                    faceDetected = true,
+                    leftBlinkScore = 0.85f,
+                    rightBlinkScore = 0.82f,
+                    leftEar = 0.14f,
+                    rightEar = 0.15f,
+                    headYawDeg = 40f,
+                    headPitchDeg = -35f,
+                    faceSizeRatio = 0.2f
+                )
+            )
+            if (out.event?.type == EventType.DROWSINESS_EYE_CLOSURE) triggered = true
+        }
+        assertTrue("Pose fields must not silence the 1.5s eye-closure alert", triggered)
+    }
+
+    @Test
+    fun yawnTriggersAfterSustainedMouthOpenAndIgnoresShortSpeech() {
+        val detector = YawnDetector()
+        var yawned = false
+        for (t in 0L..1_600L step 100L) {
+            val out = detector.onObservation(openMouth(t))
+            if (out.event?.type == EventType.DROWSINESS_YAWN) {
+                yawned = true
+                assertTrue(out.event!!.experimental)
+            }
+        }
+        assertTrue("Expected experimental yawn after sustained mouth open", yawned)
+
+        val speech = YawnDetector()
+        for (t in 0L..400L step 100L) {
+            assertNull(speech.onObservation(openMouth(t)).event)
+        }
+        val afterClose = speech.onObservation(
+            FaceObservation(500L, true, faceSizeRatio = 0.2f, jawOpenScore = 0.1f, mouthAspectRatio = 0.15f)
+        )
+        assertNull("Short speech burst must not count as a yawn", afterClose.event)
+        assertEquals(0L, afterClose.continuousOpenMs)
+    }
+
+    @Test
+    fun yawnResetsAcrossSampleGap() {
+        val detector = YawnDetector()
+        for (t in 0L..800L step 100L) {
+            assertNull(detector.onObservation(openMouth(t)).event)
+        }
+        val afterGap = detector.onObservation(openMouth(1_400L))
+        assertNull("Should not trigger a yawn across a gap", afterGap.event)
+        assertEquals(0L, afterGap.continuousOpenMs)
+    }
+
+    @Test
+    fun headNodTriggersAfterSustainedPitchDropAndResetsOnGap() {
+        val detector = HeadNodDetector()
+        for (t in 0L..900L step 100L) {
+            detector.onObservation(lookingForward(t))
+        }
+        var nodded = false
+        for (t in 1_000L..2_000L step 100L) {
+            val out = detector.onObservation(lookingDown(t))
+            if (out.event?.type == EventType.DROWSINESS_HEAD_NOD) {
+                nodded = true
+                assertTrue(out.event!!.experimental)
+            }
+        }
+        assertTrue("Expected experimental head nod after sustained pitch drop", nodded)
+
+        val gapped = HeadNodDetector()
+        for (t in 0L..900L step 100L) {
+            gapped.onObservation(lookingForward(t))
+        }
+        for (t in 1_000L..1_400L step 100L) {
+            assertNull(gapped.onObservation(lookingDown(t)).event)
+        }
+        val afterGap = gapped.onObservation(lookingDown(2_000L))
+        assertNull("Should not trigger a nod across a gap", afterGap.event)
+        assertEquals(0L, afterGap.continuousNodMs)
+    }
+
+    @Test
+    fun faceCodecKeepsLegacyRowsAndNewYawnNodColumns() {
+        val legacy = SessionBundleCodec.decodeFaceRow("100,true,0.1,0.1,0.3,0.3,,,0.2,,true")
+        assertNotNull(legacy)
+        assertEquals(null, legacy!!.jawOpenScore)
+
+        val current = FaceObservation(
+            timestampMs = 200L,
+            faceDetected = true,
+            faceSizeRatio = 0.2f,
+            jawOpenScore = 0.7f,
+            mouthAspectRatio = 0.6f,
+            headPitchDeg = -12f,
+            headRollDeg = 3f
+        )
+        val decoded = SessionBundleCodec.decodeFaceRow(SessionBundleCodec.encodeFaceRow(current))
+        assertNotNull(decoded)
+        assertEquals(0.7f, decoded!!.jawOpenScore)
+        assertEquals(0.6f, decoded.mouthAspectRatio)
+        assertEquals(-12f, decoded.headPitchDeg)
+        assertEquals(3f, decoded.headRollDeg)
+    }
+
+    private fun openMouth(t: Long) = FaceObservation(
+        timestampMs = t,
+        faceDetected = true,
+        faceSizeRatio = 0.2f,
+        jawOpenScore = 0.82f,
+        mouthAspectRatio = 0.70f
+    )
+
+    private fun lookingForward(t: Long) = FaceObservation(
+        timestampMs = t,
+        faceDetected = true,
+        faceSizeRatio = 0.2f,
+        headPitchDeg = 0f
+    )
+
+    private fun lookingDown(t: Long) = FaceObservation(
+        timestampMs = t,
+        faceDetected = true,
+        faceSizeRatio = 0.2f,
+        headPitchDeg = -22f
+    )
 
     @Test
     fun motionDetectsHarshBrakingAndAbstainsFromSwerveWithoutGyro() {

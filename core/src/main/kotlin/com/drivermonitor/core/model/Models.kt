@@ -2,6 +2,8 @@ package com.drivermonitor.core.model
 
 enum class EventType {
     DROWSINESS_EYE_CLOSURE,
+    DROWSINESS_YAWN,
+    DROWSINESS_HEAD_NOD,
     HARSH_BRAKING,
     HARSH_SWERVE,
     UNCLASSIFIED_ABRUPT_MOTION,
@@ -59,7 +61,10 @@ data class FaceObservation(
     val headPitchDeg: Float? = null,
     val faceSizeRatio: Float? = null,
     val lumaMean: Float? = null,
-    val inDriverZone: Boolean = true
+    val inDriverZone: Boolean = true,
+    val jawOpenScore: Float? = null,
+    val mouthAspectRatio: Float? = null,
+    val headRollDeg: Float? = null
 ) {
     val bothEyesObservable: Boolean
         get() = faceDetected &&

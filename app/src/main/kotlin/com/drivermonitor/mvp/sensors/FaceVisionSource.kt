@@ -22,7 +22,10 @@ import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarker
 import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarkerResult
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import kotlin.math.asin
+import kotlin.math.atan2
 import kotlin.math.hypot
+import kotlin.math.sqrt
 
 /**
  * CameraX ImageAnalysis (STRATEGY_KEEP_ONLY_LATEST) + bundled MediaPipe FaceLandmarker (LIVE_STREAM).
@@ -64,6 +67,7 @@ class FaceVisionSource(private val context: Context) {
                 .setRunningMode(RunningMode.LIVE_STREAM)
                 .setNumFaces(1)
                 .setOutputFaceBlendshapes(true)
+                .setOutputFacialTransformationMatrixes(true)
                 .setResultListener { result, _ ->
                     usefulResultCount++
                     onObservation(toFaceObservation(result, SystemClock.elapsedRealtime()))
@@ -159,10 +163,13 @@ class FaceVisionSource(private val context: Context) {
         val blendshapes = result.faceBlendshapes().orElse(emptyList()).firstOrNull().orEmpty()
         val leftBlink = blendshapes.firstOrNull { it.categoryName() == "eyeBlinkLeft" }?.score()
         val rightBlink = blendshapes.firstOrNull { it.categoryName() == "eyeBlinkRight" }?.score()
+        val jawOpen = blendshapes.firstOrNull { it.categoryName() == "jawOpen" }?.score()
 
         // Geometric EAR using standard MediaPipe 478-point eye contour indices
         val leftEar = computeEar(pts, 33, 160, 158, 133, 153, 144)
         val rightEar = computeEar(pts, 362, 385, 387, 263, 373, 380)
+        val mouthAspect = computeMouthAspectRatio(pts)
+        val pose = result.facialTransformationMatrixes().orElse(emptyList()).firstOrNull()?.let { poseFromMatrix(it) }
 
         // Approximate face bounding box ratio
         var minX = 1f
@@ -186,8 +193,13 @@ class FaceVisionSource(private val context: Context) {
             rightBlinkScore = rightBlink,
             leftEar = leftEar,
             rightEar = rightEar,
+            headYawDeg = pose?.first,
+            headPitchDeg = pose?.second,
             faceSizeRatio = faceSize,
-            inDriverZone = inDriverZone
+            inDriverZone = inDriverZone,
+            jawOpenScore = jawOpen,
+            mouthAspectRatio = mouthAspect,
+            headRollDeg = pose?.third
         )
     }
 
@@ -200,6 +212,37 @@ class FaceVisionSource(private val context: Context) {
         val v2 = dist(pts[p3], pts[p5])
         val h = dist(pts[p1], pts[p4])
         return if (h > 1e-5f) (v1 + v2) / (2f * h) else null
+    }
+
+    private fun computeMouthAspectRatio(pts: List<NormalizedLandmark>): Float? {
+        // Inner lips: vertical 13-14, horizontal 78-308.
+        if (pts.size <= 308) return null
+        val vertical = dist(pts[13], pts[14])
+        val horizontal = dist(pts[78], pts[308])
+        return if (horizontal > 1e-5f) vertical / horizontal else null
+    }
+
+    /**
+     * Converts MediaPipe's column-major 4x4 facial transform into yaw/pitch/roll degrees.
+     * Pitch sign is consumed relatively by HeadNodDetector against a session baseline.
+     */
+    private fun poseFromMatrix(m: FloatArray): Triple<Float, Float, Float>? {
+        if (m.size < 16) return null
+        val r00 = m[0]
+        val r10 = m[1]
+        val r20 = m[2]
+        val r21 = m[6]
+        val r22 = m[10]
+        val r01 = m[4]
+        val r11 = m[5]
+        val pitch = Math.toDegrees(asin((-r21).coerceIn(-1f, 1f).toDouble())).toFloat()
+        val yaw = Math.toDegrees(atan2(r20.toDouble(), r22.toDouble())).toFloat()
+        val roll = Math.toDegrees(atan2(r01.toDouble(), r11.toDouble())).toFloat()
+        // Guard against a degenerate matrix without dropping the rest of the observation.
+        if (!pitch.isFinite() || !yaw.isFinite() || !roll.isFinite()) return null
+        val scale = sqrt(r00 * r00 + r10 * r10 + r20 * r20)
+        if (scale < 1e-4f) return null
+        return Triple(yaw, pitch, roll)
     }
 
     private fun dist(a: NormalizedLandmark, b: NormalizedLandmark): Float =

@@ -7,7 +7,6 @@ import com.drivermonitor.core.model.FaceObservation
 import com.drivermonitor.core.model.SourceHealth
 import com.drivermonitor.core.model.SourceHealthSnapshot
 import com.drivermonitor.core.model.SourceType
-import kotlin.math.abs
 
 enum class EyeSignalMode {
     BLENDSHAPE_PREFERRED,
@@ -185,8 +184,8 @@ class EyeClosureDetector(
         if (!obs.faceDetected) return "no_face"
         if (!obs.inDriverZone) return "outside_driver_zone"
         if (obs.faceSizeRatio != null && obs.faceSizeRatio < config.minFaceSizeRatio) return "face_too_small"
-        if (obs.headYawDeg != null && abs(obs.headYawDeg) > config.maxAbsYawDeg) return "head_turned_yaw"
-        if (obs.headPitchDeg != null && abs(obs.headPitchDeg) > config.maxAbsPitchDeg) return "head_tilted_pitch"
+        // Pose and luma stay unused here until those gates are calibrated separately.
+        // Filling yaw/pitch for yawn/nod replay must not silence the 1.5 s eye-closure alert.
         if (!obs.bothEyesObservable) return "eyes_not_observable"
         return null
     }

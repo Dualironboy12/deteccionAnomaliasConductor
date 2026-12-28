@@ -374,6 +374,19 @@ private fun MonitoringScreen(
                     style = MaterialTheme.typography.labelSmall,
                     color = Color(0xFFE5E7EB)
                 )
+                val jaw = state.jawOpenScore?.let { "%.2f".format(it) } ?: "--"
+                val mar = state.mouthAspectRatio?.let { "%.2f".format(it) } ?: "--"
+                val pitch = state.headPitchDeg?.let { "%.1f".format(it) } ?: "--"
+                Text(
+                    text = "Bostezo jaw/MAR: $jaw / $mar (≥0.50) · ${state.continuousYawnMs}/1500 ms",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White
+                )
+                Text(
+                    text = "Cabeceo pitch: $pitch° · caída ${"%.1f".format(state.pitchDropDeg)}° (≥18°) · ${state.continuousNodMs}/900 ms",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color(0xFFE5E7EB)
+                )
             }
         }
 
@@ -388,6 +401,15 @@ private fun MonitoringScreen(
             }
             OutlinedButton(onClick = { onMark("volantazo") }, modifier = Modifier.weight(1f), contentPadding = compactPadding) {
                 Text("Marca giro", maxLines = 1)
+            }
+        }
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            OutlinedButton(onClick = { onMark("bostezo") }, modifier = Modifier.weight(1f), contentPadding = compactPadding) {
+                Text("Marca bostezo", maxLines = 1)
+            }
+            OutlinedButton(onClick = { onMark("cabeceo") }, modifier = Modifier.weight(1f), contentPadding = compactPadding) {
+                Text("Marca cabeceo", maxLines = 1)
             }
         }
 
