@@ -11,6 +11,8 @@ import android.os.SystemClock
 import androidx.camera.view.PreviewView
 import androidx.lifecycle.LifecycleOwner
 import com.drivermonitor.core.drowsiness.EyeClosureDetector
+import com.drivermonitor.core.drowsiness.HeadNodDetector
+import com.drivermonitor.core.drowsiness.YawnDetector
 import com.drivermonitor.core.model.CalibrationStatus
 import com.drivermonitor.core.model.DrivingEvent
 import com.drivermonitor.core.model.EventType
@@ -71,7 +73,15 @@ data class SessionUiState(
     val leftEar: Float? = null,
     val rightEar: Float? = null,
     val faceSizeRatio: Float? = null,
-    val inDriverZone: Boolean = false
+    val inDriverZone: Boolean = false,
+    val jawOpenScore: Float? = null,
+    val mouthAspectRatio: Float? = null,
+    val headPitchDeg: Float? = null,
+    val mouthOpenNow: Boolean = false,
+    val continuousYawnMs: Long = 0L,
+    val noddingNow: Boolean = false,
+    val continuousNodMs: Long = 0L,
+    val pitchDropDeg: Float = 0f
 )
 
 class MonitoringSessionController(private val context: Context) {
@@ -82,6 +92,8 @@ class MonitoringSessionController(private val context: Context) {
     private val recorder = SessionRecorder(context)
 
     private val eyeDetector = EyeClosureDetector()
+    private val yawnDetector = YawnDetector()
+    private val nodDetector = HeadNodDetector()
     private val calibrator = OrientationCalibrator()
     private val motionDetector = MotionDetector(calibrator)
 
@@ -146,6 +158,8 @@ class MonitoringSessionController(private val context: Context) {
         sessionStartMonoMs = nowMono
         eventCounts.clear()
         eyeDetector.reset()
+        yawnDetector.reset()
+        nodDetector.reset()
         calibrator.reset()
         motionDetector.reset()
         calibrationRemaining = 25
@@ -233,8 +247,12 @@ class MonitoringSessionController(private val context: Context) {
                 onObservation = { obs ->
                     recorder.recordFace(obs)
                     val out = eyeDetector.onObservation(obs)
+                    val yawnOut = yawnDetector.onObservation(obs)
+                    val nodOut = nodDetector.onObservation(obs)
                     out.healthTransition?.let { onHealthTransition(it) }
                     out.event?.let { onDrivingEvent(it) }
+                    yawnOut.event?.let { onDrivingEvent(it) }
+                    nodOut.event?.let { onDrivingEvent(it) }
                     _state.update {
                         it.copy(
                             usefulFaceFps = faceSource.usefulResultsPerSec(),
@@ -248,7 +266,15 @@ class MonitoringSessionController(private val context: Context) {
                             leftEar = obs.leftEar,
                             rightEar = obs.rightEar,
                             faceSizeRatio = obs.faceSizeRatio,
-                            inDriverZone = obs.inDriverZone
+                            inDriverZone = obs.inDriverZone,
+                            jawOpenScore = obs.jawOpenScore,
+                            mouthAspectRatio = obs.mouthAspectRatio,
+                            headPitchDeg = obs.headPitchDeg,
+                            mouthOpenNow = yawnOut.mouthOpenNow,
+                            continuousYawnMs = yawnOut.continuousOpenMs,
+                            noddingNow = nodOut.noddingNow,
+                            continuousNodMs = nodOut.continuousNodMs,
+                            pitchDropDeg = nodOut.pitchDropDeg
                         )
                     }
                 },

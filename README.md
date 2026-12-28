@@ -10,9 +10,10 @@
 ## Destacados
 
 - **Detección de microsueños en tiempo real:** analiza el cierre bilateral sostenido de ojos (`≥ 1.5 s`) combinando *blendshapes* (`eyeBlinkLeft`/`eyeBlinkRight`) y *Eye Aspect Ratio* (EAR) con MediaPipe Face Landmarker ejecutado localmente.
+- **Bostezos y cabeceos experimentales:** estima apertura de boca (`jawOpen` + MAR) y caída de pitch respecto a una línea base; se muestran en el HUD, se registran y disparan una alerta de depuración, sin sustituir la alarma crítica de cierre ocular.
 - **Detección de movimientos bruscos:** identifica frenones, volantazos e impactos experimentales usando únicamente los sensores inerciales del teléfono (acelerómetro, giroscopio y gravedad), con autocalibración de orientación para soporte fijo.
 - **Privacidad total y sin GMS:** todo corre en el teléfono (probado en Android 15 / LineageOS sin Google Play Services); no sube video, no guarda coordenadas GPS (solo velocidad opcional como contexto) y `allowBackup="false"`.
-- **HUD en vivo sobre la cámara:** muestra en tiempo real el estado ocular, barra de progreso hacia el umbral de alerta, valores de `Blink`, `EAR`, tamaño de rostro y salud independiente de `Cámara`, `IMU` y `GNSS`.
+- **HUD en vivo sobre la cámara:** muestra en tiempo real el estado ocular, barra de progreso hacia el umbral de alerta, valores de `Blink`, `EAR`, bostezo, cabeceo, tamaño de rostro y salud independiente de `Cámara`, `IMU` y `GNSS`.
 - **Recolección y replay determinista:** exporta sesiones locales en ZIP (CSV/JSON) para re-ejecutar y calibrar umbrales offline con el módulo puro de Kotlin (`:core`).
 
 ## Descripción general
@@ -25,7 +26,7 @@ El proyecto separa la lógica de detección en un módulo puro de Kotlin (`:core
 
 ### Cómo funciona
 
-1. **Visión ocular (**`Cámara`**):** CameraX captura frames de la cámara frontal con `STRATEGY_KEEP_ONLY_LATEST` y los envía a `face_landmarker.task` (MediaPipe en modo `LIVE_STREAM`). `EyeClosureDetector` valida calidad del rostro, controla huecos temporales (`450 ms`) y aplica histéresis bilateral sobre `Blink` y `EAR` usando reloj monotónico.
+1. **Visión ocular (**`Cámara`**):** CameraX captura frames de la cámara frontal con `STRATEGY_KEEP_ONLY_LATEST` y los envía a `face_landmarker.task` (MediaPipe en modo `LIVE_STREAM`). `EyeClosureDetector` valida calidad del rostro, controla huecos temporales (`450 ms`) y aplica histéresis bilateral sobre `Blink` y `EAR` usando reloj monotónico. En la misma observación, `YawnDetector` y `HeadNodDetector` marcan bostezos y cabeceos experimentales.
 2. **Dinámica vehicular (**`IMU`**):** `OrientationCalibrator` estima el eje vertical desde la gravedad y proyecta el eje frontal del soporte. `MotionDetector` separa una rama filtrada (frenones y volantazos) de una rama rápida (impactos experimentales), absteniéndose de etiquetar volantazos si el dispositivo no tiene giroscopio.
 3. **Contexto opcional (**`GNSS`**):** usa `LocationManager` nativo (sin GMS) solo para obtener velocidad como contexto con caducidad; si no hay señal o permiso, el monitoreo continúa en modo degradado.
 
@@ -35,8 +36,8 @@ El proyecto separa la lógica de detección en un módulo puro de Kotlin (`:core
 2. En la pestaña **Inicio**, ajusta las opciones de la sesión (grabación local, delegado CPU/GPU, frecuencia IMU 50/100 Hz, sonido de depuración) y toca **Iniciar sesión**.
 3. En la pestaña **Sesión** verás:
    - El estado independiente de **Cámara**, **IMU** y **GNSS** (`ACTIVE`, `DEGRADED`, `UNAVAILABLE`).
-   - La vista previa de la cámara frontal con el **HUD de factores en vivo** (`Blink I/D`, `EAR I/D`, tamaño/zona del rostro y barra de cierre continuo).
-   - Botones de **marcas de referencia** (`Marca ojos`, `Marca frenón`, `Marca giro`) para anotar pruebas controladas o con copiloto, y **Recalibrar IMU**.
+   - La vista previa de la cámara frontal con el **HUD de factores en vivo** (`Blink I/D`, `EAR I/D`, `jawOpen`/MAR, pitch de cabeceo, tamaño/zona del rostro y barra de cierre continuo).
+   - Botones de **marcas de referencia** (`Marca ojos`, `Marca frenón`, `Marca giro`, `Marca bostezo`, `Marca cabeceo`) para anotar pruebas controladas o con copiloto, y **Recalibrar IMU**.
 4. Al tocar **Detener sesión** (o al salir de la app), la sesión se cierra automáticamente y queda disponible en **Resumen** para **Exportar ZIP** o **Borrar**.
 
 Consulta el protocolo de pruebas de campo en [`docs/protocolo-piloto.md`](./docs/protocolo-piloto.md).
@@ -82,7 +83,7 @@ Si quieres compilar el proyecto desde el código fuente o ejecutar las pruebas u
 .
 ├── core/                         # Módulo Kotlin puro (sin dependencias de Android)
 │   └── src/main/kotlin/.../
-│       ├── drowsiness/           # EyeClosureDetector (cierre bilateral, histéresis, salud)
+│       ├── drowsiness/           # EyeClosureDetector, YawnDetector y HeadNodDetector
 │       ├── motion/               # OrientationCalibrator y MotionDetector
 │       ├── replay/               # Codec CSV/JSON y SessionReplayer determinista
 │       └── model/                # Modelos de observaciones, eventos y resúmenes

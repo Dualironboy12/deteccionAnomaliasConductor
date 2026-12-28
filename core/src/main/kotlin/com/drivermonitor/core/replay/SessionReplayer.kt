@@ -2,6 +2,10 @@ package com.drivermonitor.core.replay
 
 import com.drivermonitor.core.drowsiness.EyeClosureConfig
 import com.drivermonitor.core.drowsiness.EyeClosureDetector
+import com.drivermonitor.core.drowsiness.HeadNodConfig
+import com.drivermonitor.core.drowsiness.HeadNodDetector
+import com.drivermonitor.core.drowsiness.YawnConfig
+import com.drivermonitor.core.drowsiness.YawnDetector
 import com.drivermonitor.core.model.DrivingEvent
 import com.drivermonitor.core.model.FaceObservation
 import com.drivermonitor.core.model.GnssSample
@@ -29,10 +33,14 @@ object SessionReplayer {
         imuSamples: List<ImuSample>,
         gnssSamples: List<GnssSample> = emptyList(),
         eyeConfig: EyeClosureConfig = EyeClosureConfig(),
+        yawnConfig: YawnConfig = YawnConfig(),
+        nodConfig: HeadNodConfig = HeadNodConfig(),
         motionConfig: MotionConfig = MotionConfig(),
         calibrationSampleCount: Int = 25
     ): ReplayResult {
         val eyeDetector = EyeClosureDetector(eyeConfig)
+        val yawnDetector = YawnDetector(yawnConfig)
+        val nodDetector = HeadNodDetector(nodConfig)
         val calibrator = OrientationCalibrator(minSamplesForCalibration = calibrationSampleCount)
         val motionDetector = MotionDetector(calibrator, motionConfig)
 
@@ -44,6 +52,8 @@ object SessionReplayer {
             val out = eyeDetector.onObservation(obs)
             out.healthTransition?.let { health.add(it) }
             out.event?.let { events.add(it) }
+            yawnDetector.onObservation(obs).event?.let { events.add(it) }
+            nodDetector.onObservation(obs).event?.let { events.add(it) }
         }
 
         // Replay IMU + GNSS in chronological order

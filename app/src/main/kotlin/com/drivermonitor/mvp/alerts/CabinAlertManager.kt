@@ -35,6 +35,8 @@ class CabinAlertManager(private val context: Context) {
                 }
                 vibrate(250L)
             }
+            EventType.DROWSINESS_YAWN,
+            EventType.DROWSINESS_HEAD_NOD,
             EventType.HARSH_BRAKING,
             EventType.HARSH_SWERVE,
             EventType.UNCLASSIFIED_ABRUPT_MOTION -> {
